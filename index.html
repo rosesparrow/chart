@@ -47,9 +47,9 @@ main{max-width:1000px;margin:-52px auto 40px;padding:0 max(3vw,12px);display:gri
 .arrow{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;cursor:pointer;flex:none}
 .dayhead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .dayhead h2{margin:0}
-.stars{font-size:30px;letter-spacing:2px;color:var(--line)}
+.stars{font-size:28px;letter-spacing:1px;color:var(--line)}
 .stars i{font-style:normal}.stars i.on{color:var(--sun)}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media(max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{position:relative;border:3px solid var(--line);background:var(--bg);color:var(--ink);border-radius:22px;padding:16px 12px;min-height:150px;font:inherit;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .12s}
 .tile:active{transform:scale(.97)}
@@ -140,7 +140,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-vi
   <section class="card">
     <h2>Rewards</h2>
     <ul class="ladder" id="ladder"></ul>
-    <p class="help">1 star for each activity. +1 bonus star when Nessy, Reading and Century are all done. Bond is an extra star, so the best day is 5.</p>
+    <p class="help">1 star for each activity. +1 bonus star when Nessy, Reading and Century are all done. Morning Maths, Violin and Bond are a star each, so the best day is 7.</p>
   </section>
 
   <section class="card">
@@ -162,12 +162,13 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-vi
 
 <script>
 {
-const TASKS=[{k:"n",nm:"Nessy",mn:"10 minutes"},{k:"r",nm:"Reading",mn:"15 minutes"},{k:"c",nm:"Century",mn:"15 minutes"},{k:"b",nm:"Bond",mn:"extra star",bonus:true}];
+const TASKS=[{k:"n",nm:"Nessy",mn:"10 minutes"},{k:"r",nm:"Reading",mn:"15 minutes"},{k:"c",nm:"Century",mn:"15 minutes"},{k:"m",nm:"Morning Maths",mn:"before school"},{k:"v",nm:"Violin",mn:"15 minutes"},{k:"b",nm:"Bond",mn:"extra star",bonus:true}];
+const KEYS=["n","r","c","m","v","b"];
 const DEF_REWARDS=[
- {id:"wk",kind:"week",name:"Weekly goal",need:20,reward:"Choose the Friday film"},
- {id:"gold",kind:"week",name:"Gold week",need:28,reward:"Extra 30 mins screen time"},
- {id:"mo",kind:"month",name:"Monthly goal",need:80,reward:"Trip to the bookshop"},
- {id:"supm",kind:"month",name:"Super month",need:100,reward:"Day out of her choice"},
+ {id:"wk",kind:"week",name:"Weekly goal",need:30,reward:"Choose the Friday film"},
+ {id:"gold",kind:"week",name:"Gold week",need:42,reward:"Extra 30 mins screen time"},
+ {id:"mo",kind:"month",name:"Monthly goal",need:120,reward:"Trip to the bookshop"},
+ {id:"supm",kind:"month",name:"Super month",need:150,reward:"Day out of her choice"},
  {id:"t100",kind:"total",name:"100 stars in total",need:100,reward:"New book"},
  {id:"t250",kind:"total",name:"250 stars in total",need:250,reward:"Cinema trip"},
  {id:"t500",kind:"total",name:"500 stars in total",need:500,reward:"Something special"},
@@ -184,7 +185,7 @@ let days={};let rewards=DEF_REWARDS.map(r=>({...r}));
 let db=null; /* no online saving in this version */let sel=new Date();let viewM=new Date(sel.getFullYear(),sel.getMonth(),1);
 const today=()=>new Date();
 
-const starsOf=e=>{if(!e)return 0;const core=!!(e.n&&e.r&&e.c);return (e.n?1:0)+(e.r?1:0)+(e.c?1:0)+(e.b?1:0)+(core?1:0)};
+const starsOf=e=>{if(!e)return 0;const core=!!(e.n&&e.r&&e.c);return KEYS.reduce((s,k)=>s+(e[k]?1:0),0)+(core?1:0)};
 const full=e=>!!(e&&e.n&&e.r&&e.c);
 const sumRange=(a,b)=>{let s=0;for(let d=new Date(a);d<b;d=addD(d,1))s+=starsOf(days[key(d)]);return s};
 function streak(){let d=today();if(!full(days[key(d)]))d=addD(d,-1);let n=0;while(full(days[key(d)])){n++;d=addD(d,-1)}return n}
@@ -193,8 +194,9 @@ const R=id=>rewards.find(r=>r.id===id)||DEF_REWARDS.find(r=>r.id===id);
 
 /* local fallback */
 const LS="starchart-v1";
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j){days=j.days||{};if(Array.isArray(j.rewards))rewards=j.rewards}}catch(e){}}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({days,rewards}))}catch(e){}}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j){days=j.days||{};if(Array.isArray(j.rewards))rewards=j.rewards;
+  if(!j.rv){const up={wk:[20,30],gold:[28,42],mo:[80,120],supm:[100,150]};rewards.forEach(r=>{const u=up[r.id];if(u&&Number(r.need)===u[0])r.need=u[1]});saveLocal()}}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({rv:2,days,rewards}))}catch(e){}}
 
 /* one write at a time per doc */
 const chains={};
@@ -220,10 +222,10 @@ function render(){
   const e=days[sk]||{};
   $("dayTitle").textContent=sk===tk?"Today":fmt(sel,{weekday:"long",day:"numeric",month:"short"});
   const s=starsOf(e);
-  $("dayStars").innerHTML=[0,1,2,3,4].map(i=>`<i class="${i<s?"on":""}">★</i>`).join("");
+  $("dayStars").innerHTML=[0,1,2,3,4,5,6].map(i=>`<i class="${i<s?"on":""}">★</i>`).join("");
   $("tiles").innerHTML=TASKS.map(x=>`<button class="tile${e[x.k]?" on":""}${x.bonus?" bonus":""}" data-t="${x.k}" aria-pressed="${!!e[x.k]}">${STAR}<span class="nm">${x.nm}</span><span class="mn">${x.mn}</span></button>`).join("");
   const left=["n","r","c"].filter(k=>!e[k]).length;
-  $("dayMsg").textContent=full(e)?(e.b?"Five stars! Brilliant day!":"All three done — bonus star earned!"):left===3?"Tap an activity when you've done it.":`${left} more to go for your bonus star.`;
+  $("dayMsg").textContent=full(e)?(KEYS.every(k=>e[k])?"Every single star! Brilliant day!":"Nessy, Reading and Century done — bonus star earned!"):left===3?"Tap an activity when you've done it.":`${left} more to go for your bonus star.`;
   const ta=$("note");if(document.activeElement!==ta)ta.value=e.note||"";
   /* week */
   const wm=monday(t);const ws=sumRange(wm,addD(wm,7));const g=R("wk").need,gold=R("gold").need;
@@ -238,7 +240,7 @@ function render(){
   let cells=["M","T","W","T","F","S","S"].map(h=>`<div class="h">${h}</div>`);
   for(let i=0;i<(first.getDay()+6)%7;i++)cells.push('<div class="e"></div>');
   for(let d=new Date(first);d<next;d=addD(d,1)){const st=starsOf(days[key(d)]);
-    cells.push(`<div class="${st>=4?"s4":st>=2?"s3":st>=1?"s1":""}${key(d)===tk?" t":""}" title="${st} stars">${d.getDate()}</div>`)}
+    cells.push(`<div class="${st>=6?"s4":st>=3?"s3":st>=1?"s1":""}${key(d)===tk?" t":""}" title="${st} stars">${d.getDate()}</div>`)}
   $("cal").innerHTML=cells.join("");
   /* ladder */
   const tot=total(),ms=sumRange(new Date(t.getFullYear(),t.getMonth(),1),new Date(t.getFullYear(),t.getMonth()+1,1));
@@ -276,7 +278,7 @@ let armed=false;
 $("restB").onclick=()=>{let j;try{j=JSON.parse($("bk").value)}catch(e){$("bkMsg").textContent="That doesn't look like a backup.";return}
   if(!j||j.app!=="starchart"||typeof j.days!=="object"){$("bkMsg").textContent="That doesn't look like a backup.";return}
   if(!armed){armed=true;$("restB").textContent="Tap again to replace current progress";setTimeout(()=>{armed=false;$("restB").textContent="Restore from backup"},5000);return}
-  const nd={};for(const[k,x]of Object.entries(j.days)){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&x)nd[k]={n:!!x.n,r:!!x.r,c:!!x.c,b:!!x.b,note:typeof x.note==="string"?x.note.slice(0,500):""}}
+  const nd={};for(const[k,x]of Object.entries(j.days)){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&x)nd[k]={n:!!x.n,r:!!x.r,c:!!x.c,m:!!x.m,v:!!x.v,b:!!x.b,note:typeof x.note==="string"?x.note.slice(0,500):""}}
   days=nd;if(Array.isArray(j.rewards)&&j.rewards.length)rewards=j.rewards.map(r=>({id:String(r.id||""),kind:["week","month","total"].includes(r.kind)?r.kind:"total",name:String(r.name||""),need:Number(r.need)||1,reward:String(r.reward||"")}));
   saveLocal();render();renderEdit();armed=false;$("restB").textContent="Restore from backup";$("bkMsg").textContent="Restored."};
 /* roll over at midnight */
